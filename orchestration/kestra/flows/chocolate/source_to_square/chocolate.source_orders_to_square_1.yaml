@@ -1,13 +1,27 @@
 id: source_orders_to_square_1
 namespace: chocolate
 
-description: "매장 주문·주문항목 → Square Sandbox 연동 → 원본 CSV 업데이트"
+description: "매장 주문 Square Sandbox 연동 및 기존 주문 검증·완료"
 
 inputs:
   - id: source_date
     type: DATE
     required: true
     description: "원본 CSV 날짜 (YYYY-MM-DD)"
+
+  - id: order_run_mode
+    type: SELECT
+    defaults: sync
+    values:
+      - sync
+      - inspect
+      - complete
+    description: "sync: 기존 연동 / inspect: 기존 주문 조회 전용 / complete: 지정한 기존 주문 완료"
+
+  - id: source_order_ids
+    type: STRING
+    required: false
+    description: "쉼표로 구분한 원본 주문 ID. complete에서 필수, inspect에서 선택"
 
 tasks:
   - id: sync_orders
@@ -23,6 +37,8 @@ tasks:
 
     env:
       SOURCE_DATE: "{{ inputs.source_date }}"
+      ORDER_RUN_MODE: "{{ inputs.order_run_mode }}"
+      SOURCE_ORDER_IDS: "{{ inputs.source_order_ids ?? '' }}"
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
       PIPELINE_ORCHESTRATOR: kestra

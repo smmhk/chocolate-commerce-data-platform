@@ -3,6 +3,13 @@
 from src.clients.square.orders import sandbox_request
 
 
+EXTERNAL_PAYMENT_DETAILS = {
+    "CASH": {"type": "OTHER", "source": "Lovable POS simulated cash"},
+    "DEBIT_CARD": {"type": "CARD", "source": "Lovable POS simulated debit card"},
+    "CREDIT_CARD": {"type": "CARD", "source": "Lovable POS simulated credit card"},
+}
+
+
 def list_order_payments(order):
     """Read every payment page for the location and keep this order's records."""
     params = {
@@ -27,7 +34,7 @@ def list_order_payments(order):
         params["cursor"] = cursor
 
 
-def approve_external_payment(order, idempotency_key):
+def approve_external_payment(order, idempotency_key, payment_method="CASH"):
     result = sandbox_request(
         "POST",
         "/payments",
@@ -38,10 +45,7 @@ def approve_external_payment(order, idempotency_key):
             "location_id": order["location_id"],
             "amount_money": order["total_money"],
             "autocomplete": False,
-            "external_details": {
-                "type": "OTHER",
-                "source": "Lovable POS simulated cash",
-            },
+            "external_details": EXTERNAL_PAYMENT_DETAILS[payment_method],
         },
     )
     return result["payment"]

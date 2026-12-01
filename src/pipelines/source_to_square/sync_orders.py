@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import shutil
 import sys
 from datetime import datetime, timezone
@@ -8,7 +9,12 @@ import pandas as pd
 
 from src.clients.square.orders import create_order, retrieve_order
 from src.config.paths import get_online_source_dir, PROCESSED_DATA_DIR
-from src.pipelines.source_to_square.complete_order import complete_cash_order
+from src.pipelines.source_to_square.complete_order import (
+    complete_order,
+    inspect_order_completion,
+    validate_payment_method,
+    validate_unchanged_order,
+)
 from src.transform.square.orders_payload import transform_order, to_cents
 
 
@@ -58,7 +64,146 @@ def find_square_id(df, key_column, key_value, id_column):
     return square_id
 
 
-def run_order_pipeline():
+def validate_square_order(square_order, source_order, order_items, payload):
+    order_id = source_order["order_id"]
+    if (
+        square_order["reference_id"] != order_id
+        or square_order["location_id"] != payload["order"]["location_id"]
+        or square_order.get("customer_id")
+        != payload["order"].get("customer_id")
+    ):
+        raise ValueError("응답의 주문·매장·고객 연결이 다릅니다.")
+
+    # 세금과 총액 모두 ±1센트까지 허용
+    tolerance_cents = 1
+
+    for source_column, square_column in (
+        ("tax_amount", "total_tax_money"),
+        ("total_amount", "total_money"),
+    ):
+        money = square_order[square_column]
+        expected = to_cents(source_order[source_column])
+        actual = money["amount"]
+        if type(actual) is not int or actual < 0:
+            raise ValueError(f"올바르지 않은 Square 금액: {source_column}")
+        difference = actual - expected
+
+        LOGGER.info(
+            "stage=validate_money order_id=%s field=%s "
+            "expected_cents=%d actual_cents=%d difference_cents=%d currency=%s",
+            order_id,
+            source_column,
+            expected,
+            actual,
+            difference,
+            money["currency"],
+        )
+
+        if money["currency"] != "CAD":
+            raise ValueError(
+                f"통화 불일치: {source_column}, {money['currency']}"
+            )
+
+        if abs(difference) > tolerance_cents:
+            raise ValueError(
+                f"허용 범위 초과: {source_column}, "
+                f"원본={expected}센트, Square={actual}센트, "
+                f"차이={difference}센트"
+            )
+
+        if difference != 0:
+            LOGGER.warning(
+                "stage=validate_money order_id=%s field=%s "
+                "status=accepted_with_tolerance difference_cents=%d tolerance_cents=%d",
+                order_id,
+                source_column,
+                difference,
+                tolerance_cents,
+            )
+
+    square_items = square_order.get("line_items", [])
+    by_uid = {item["uid"]: item for item in square_items}
+
+    if (
+        len(by_uid) != len(square_items)
+        or set(order_items["id"]) != set(by_uid)
+    ):
+        raise ValueError("원본과 Square의 주문항목 ID가 다릅니다.")
+
+    requested_items = {
+        line["uid"]: line for line in payload["order"]["line_items"]
+    }
+    for item_id, square_item in by_uid.items():
+        requested_item = requested_items[item_id]
+        for field in ("catalog_object_id", "quantity", "base_price_money"):
+            if square_item.get(field) != requested_item[field]:
+                raise ValueError("응답의 상품 Variation ID, 수량 또는 단가가 다릅니다.")
+    return by_uid
+
+
+def validate_saved_mappings(source_order, order_items, square_order, square_items):
+    if (
+        source_order["square_order_id"] != square_order["id"]
+        or source_order.get("square_location_id") != square_order["location_id"]
+        or source_order.get("square_customer_id", "") != square_order.get("customer_id", "")
+    ):
+        raise ValueError("저장된 주문·매장·고객 매핑이 Square와 다릅니다.")
+
+    for _, item in order_items.iterrows():
+        square_item = square_items[item["id"]]
+        if (
+            item.get("square_line_item_uid") != square_item["uid"]
+            or item.get("square_catalog_object_id") != square_item["catalog_object_id"]
+        ):
+            raise ValueError("저장된 주문항목 매핑이 Square와 다릅니다.")
+
+
+def process_existing_orders(orders, jobs, mode):
+    open_orders = []
+    completed = 0
+    for index, order_items, payload, _, _, square_order_id, payment_method in jobs:
+        source_order = orders.loc[index]
+        LOGGER.info(
+            "stage=inspect order_id=%s square_order_id=%s status=started",
+            source_order["order_id"], square_order_id,
+        )
+        square_order = retrieve_order(square_order_id)
+        square_items = validate_square_order(square_order, source_order, order_items, payload)
+        validate_saved_mappings(source_order, order_items, square_order, square_items)
+        payment_state = inspect_order_completion(square_order, payment_method)
+        LOGGER.info(
+            "stage=inspect order_id=%s square_order_id=%s payment_method=%s state=%s payment_state=%s",
+            source_order["order_id"], square_order_id, payment_method, square_order["state"], payment_state,
+        )
+        if square_order["state"] == "OPEN":
+            open_orders.append((square_order, payment_method))
+        else:
+            completed += 1
+
+    LOGGER.info("stage=inspect status=completed open=%d completed=%d", len(open_orders), completed)
+    if mode == "complete":
+        for original_order, payment_method in open_orders:
+            LOGGER.info(
+                "stage=order_completion order_id=%s square_order_id=%s status=started",
+                original_order["reference_id"], original_order["id"],
+            )
+            square_order = retrieve_order(original_order["id"])
+            validate_unchanged_order(original_order, square_order)
+            complete_order(square_order, payment_method)
+            LOGGER.info(
+                "stage=order_completion order_id=%s square_order_id=%s state=COMPLETED",
+                square_order["reference_id"], square_order["id"],
+            )
+
+
+def run_order_pipeline(mode="sync", source_order_ids=()):
+    if mode not in {"sync", "inspect", "complete"}:
+        raise ValueError(f"지원하지 않는 실행 모드입니다: {mode}")
+    if (mode == "complete" and not source_order_ids) or (mode == "sync" and source_order_ids):
+        raise ValueError("complete 모드는 주문 ID 목록이 필요하며, sync 모드는 목록을 사용하지 않습니다.")
+    if any(not order_id for order_id in source_order_ids) or len(set(source_order_ids)) != len(source_order_ids):
+        raise ValueError("주문 ID 목록에 빈 값 또는 중복이 있습니다.")
+
     source_dir = get_online_source_dir()
     orders_path = source_dir / "orders_export.csv"
     items_path = source_dir / "order_items_export.csv"
@@ -83,8 +228,22 @@ def run_order_pipeline():
         & orders["order_status"].eq("COMPLETED")
     ]
 
-    # 기존 실행에서 보관한 요청·응답도 계속 사용
-    PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if mode == "sync":
+        # 기존 실행에서 보관한 요청·응답도 계속 사용
+        PROCESSED_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    else:
+        square_ids = orders["square_order_id"].str.strip()
+        if square_ids[square_ids.ne("")].duplicated().any():
+            raise ValueError("중복 Square 주문 ID 매핑이 있습니다.")
+        target = target.loc[target["square_order_id"].str.strip().ne("")]
+        if source_order_ids:
+            selected = target["order_id"].isin(source_order_ids)
+            missing = set(source_order_ids) - set(target.loc[selected, "order_id"])
+            if missing:
+                raise ValueError(f"기존 Square 주문 매핑이 없는 대상 주문 ID: {sorted(missing)}")
+            target = target.loc[selected]
+        if target.empty:
+            raise ValueError("기존 Square 주문 매핑이 있는 대상 주문이 없습니다.")
 
     LOGGER.info(
         "status=started source=%s target_orders=%d",
@@ -101,17 +260,9 @@ def run_order_pipeline():
         order_id = order["order_id"]
 
         existing_order_id = order.get("square_order_id", "").strip()
-        is_cash_order = order.get("payment_method", "").strip().upper() == "CASH"
-        if (
-            not is_cash_order
-            and order.get("square_sync_status") == "SUCCESS"
-            and existing_order_id
-        ):
-            skipped += 1
-            LOGGER.info("stage=select order_id=%s status=skipped", order_id)
-            continue
-
+        payment_method = order.get("payment_method", "").strip().upper()
         try:
+            validate_payment_method(payment_method)
             order_items = items.loc[items["order_id"].eq(order_id)].copy()
 
             location_id = find_square_id(
@@ -166,7 +317,7 @@ def run_order_pipeline():
             jobs.append(
                 (
                     index, order_items, payload, request_path, response_path,
-                    existing_order_id, is_cash_order,
+                    existing_order_id, payment_method,
                 )
             )
 
@@ -189,12 +340,16 @@ def run_order_pipeline():
         skipped,
     )
 
+    if mode != "sync":
+        process_existing_orders(orders, jobs, mode)
+        return
+
     completed = 0
     backed_up = False
 
     for (
         index, order_items, payload, request_path, response_path,
-        existing_order_id, is_cash_order,
+        existing_order_id, payment_method,
     ) in jobs:
         order_id = orders.at[index, "order_id"]
 
@@ -204,7 +359,7 @@ def run_order_pipeline():
             elif response_path.exists():
                 saved_order = json.loads(response_path.read_text(encoding="utf-8"))
                 square_order = (
-                    retrieve_order(saved_order["id"]) if is_cash_order else saved_order
+                    retrieve_order(saved_order["id"]) if payment_method == "CASH" else saved_order
                 )
                 LOGGER.info("stage=response order_id=%s status=recovered", order_id)
             else:
@@ -219,7 +374,7 @@ def run_order_pipeline():
                     encoding="utf-8",
                 )
                 square_order = (
-                    retrieve_order(created_order["id"]) if is_cash_order else created_order
+                    retrieve_order(created_order["id"]) if payment_method == "CASH" else created_order
                 )
                 LOGGER.info(
                     "stage=create order_id=%s square_order_id=%s status=completed",
@@ -227,83 +382,10 @@ def run_order_pipeline():
                     square_order["id"],
                 )
 
-            if (
-                square_order["reference_id"] != order_id
-                or square_order["location_id"] != payload["order"]["location_id"]
-                or square_order.get("customer_id")
-                != payload["order"].get("customer_id")
-            ):
-                raise ValueError("응답의 주문·매장·고객 연결이 다릅니다.")
-
-            # 세금과 총액 모두 ±1센트까지 허용
-            tolerance_cents = 1
-
-            for source_column, square_column in (
-                    ("tax_amount", "total_tax_money"),
-                    ("total_amount", "total_money"),
-            ):
-                money = square_order[square_column]
-                expected = to_cents(orders.at[index, source_column])
-                actual = money["amount"]
-                difference = actual - expected
-
-                LOGGER.info(
-                    "stage=validate_money order_id=%s field=%s "
-                    "expected_cents=%d actual_cents=%d difference_cents=%d currency=%s",
-                    order_id,
-                    source_column,
-                    expected,
-                    actual,
-                    difference,
-                    money["currency"],
-                )
-
-                if money["currency"] != "CAD":
-                    raise ValueError(
-                        f"통화 불일치: {source_column}, {money['currency']}"
-                    )
-
-                if abs(difference) > tolerance_cents:
-                    raise ValueError(
-                        f"허용 범위 초과: {source_column}, "
-                        f"원본={expected}센트, Square={actual}센트, "
-                        f"차이={difference}센트"
-                    )
-
-                if difference != 0:
-                    LOGGER.warning(
-                        "stage=validate_money order_id=%s field=%s "
-                        "status=accepted_with_tolerance difference_cents=%d tolerance_cents=%d",
-                        order_id,
-                        source_column,
-                        difference,
-                        tolerance_cents,
-                    )
-
-            square_items = square_order.get("line_items", [])
-            by_uid = {item["uid"]: item for item in square_items}
-
-            if (
-                len(by_uid) != len(square_items)
-                or set(order_items["id"]) != set(by_uid)
-            ):
-                raise ValueError("원본과 Square의 주문항목 ID가 다릅니다.")
-
-            requested_items = {
-                line["uid"]: line for line in payload["order"]["line_items"]
-            }
+            by_uid = validate_square_order(square_order, orders.loc[index], order_items, payload)
             mappings_match = True
-            checked_fields = ("catalog_object_id",)
-            if is_cash_order:
-                checked_fields += ("quantity", "base_price_money")
-
             for item_index, item in order_items.iterrows():
                 square_item = by_uid[item["id"]]
-                requested_item = requested_items[item["id"]]
-                for field in checked_fields:
-                    if square_item.get(field) != requested_item[field]:
-                        raise ValueError("응답의 상품 Variation ID, 수량 또는 단가가 다릅니다.")
-
                 square_uid = square_item["uid"]
                 variation_id = square_item["catalog_object_id"]
                 if (
@@ -314,20 +396,20 @@ def run_order_pipeline():
                     items.at[item_index, "square_line_item_uid"] = square_uid
                     items.at[item_index, "square_catalog_object_id"] = variation_id
 
-            if is_cash_order:
-                prior_state = square_order["state"]
-                complete_cash_order(square_order)
+            if payment_method == "CASH":
+                complete_order(square_order, payment_method)
                 LOGGER.info("stage=order_completion order_id=%s state=COMPLETED", order_id)
-                if (
-                    prior_state == "COMPLETED"
-                    and existing_order_id
-                    and orders.loc[index].get("square_sync_status") == "SUCCESS"
-                    and orders.loc[index].get("square_location_id") == square_order["location_id"]
-                    and orders.loc[index].get("square_customer_id", "") == square_order.get("customer_id", "")
-                    and mappings_match
-                ):
-                    skipped += 1
-                    continue
+
+            if (
+                (payment_method != "CASH" or square_order["state"] == "COMPLETED")
+                and existing_order_id
+                and orders.loc[index].get("square_sync_status") == "SUCCESS"
+                and orders.loc[index].get("square_location_id") == square_order["location_id"]
+                and orders.loc[index].get("square_customer_id", "") == square_order.get("customer_id", "")
+                and mappings_match
+            ):
+                skipped += 1
+                continue
 
             if not backed_up:
                 timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -378,4 +460,8 @@ if __name__ == "__main__":
         stream=sys.stdout,
         force=True,
     )
-    run_order_pipeline()
+    order_ids = os.environ.get("SOURCE_ORDER_IDS", "").strip()
+    run_order_pipeline(
+        mode=os.environ.get("ORDER_RUN_MODE", "sync"),
+        source_order_ids=tuple(order_id.strip() for order_id in order_ids.split(",")) if order_ids else (),
+    )
