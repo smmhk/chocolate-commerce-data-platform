@@ -1,0 +1,87 @@
+version: 2
+models:
+- name: dim_products
+  description: One row per shared SKU.
+  columns:
+  - name: sku
+    data_tests:
+    - unique
+    - not_null
+- name: dim_customers
+  description: One row per identified customer; no direct contact PII.
+  columns:
+  - name: unified_customer_id
+    data_tests:
+    - unique
+    - not_null
+- name: dim_stores
+  description: One row per sales location, including ONLINE.
+  columns:
+  - name: store_id
+    data_tests:
+    - unique
+    - not_null
+- name: fct_orders
+  description: One row per completed order in reporting window.
+  columns:
+  - name: unified_order_id
+    data_tests:
+    - unique
+    - not_null
+  - name: store_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_stores')
+          field: store_id
+  - name: unified_customer_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_customers')
+          field: unified_customer_id
+  - name: business_order_date
+    data_tests:
+    - not_null
+  - name: product_revenue
+    data_tests:
+    - not_null
+- name: fct_sales
+  description: One row per completed-order line in reporting window.
+  columns:
+  - name: unified_order_item_id
+    data_tests:
+    - unique
+    - not_null
+  - name: unified_order_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('fct_orders')
+          field: unified_order_id
+  - name: sku
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('dim_products')
+          field: sku
+  - name: product_revenue
+    data_tests:
+    - not_null
+- name: mart_customer_repeat_purchase
+  description: Identified customer purchase metrics.
+  columns:
+  - name: unified_customer_id
+    data_tests:
+    - unique
+    - not_null
+- name: mart_customer_rfm
+  description: RFM as of analysis end date; quintile scores are relative.
+  columns:
+  - name: unified_customer_id
+    data_tests:
+    - unique
+    - not_null

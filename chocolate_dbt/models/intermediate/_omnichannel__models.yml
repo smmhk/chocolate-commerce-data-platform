@@ -1,0 +1,85 @@
+version: 2
+models:
+- name: int_customer_identity
+  description: One row per explicitly mapped Square customer; conflict stays null.
+  columns:
+  - name: square_customer_id
+    data_tests:
+    - unique
+    - not_null
+  - name: candidate_count
+    data_tests:
+    - not_null
+  - name: unified_customer_id
+    data_tests:
+    - not_null
+- name: int_product_identity
+  description: One row per Square variation mapped by exact SKU.
+  columns:
+  - name: square_catalog_object_id
+    data_tests:
+    - unique
+    - not_null
+  - name: sku
+    data_tests:
+    - not_null
+  - name: product_id
+    data_tests:
+    - not_null
+- name: int_unified_orders
+  description: One row per source order, all available states, before date filtering.
+  columns:
+  - name: unified_order_id
+    data_tests:
+    - unique
+    - not_null
+  - name: order_id
+    data_tests:
+    - not_null
+  - name: channel
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - ONLINE
+          - RETAIL
+  - name: order_status
+    data_tests:
+    - not_null
+  - name: business_order_date
+    data_tests:
+    - not_null
+  - name: product_revenue
+    data_tests:
+    - not_null
+  - name: currency
+    data_tests:
+    - not_null
+    - accepted_values:
+        arguments:
+          values:
+          - CAD
+- name: int_unified_order_items
+  description: One row per completed-order line before reporting date filter.
+  columns:
+  - name: unified_order_item_id
+    data_tests:
+    - unique
+    - not_null
+  - name: unified_order_id
+    data_tests:
+    - not_null
+    - relationships:
+        arguments:
+          to: ref('int_unified_orders')
+          field: unified_order_id
+  - name: sku
+    data_tests:
+    - not_null
+  - name: quantity
+    data_tests:
+    - not_null
+  - name: product_revenue
+    data_tests:
+    - not_null

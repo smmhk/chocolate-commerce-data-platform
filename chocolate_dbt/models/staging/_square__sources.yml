@@ -1,0 +1,11 @@
+version: 2
+sources:
+- name: square
+  database: chocolate-data-platform
+  schema: raw_square
+  description: Square Sandbox raw API snapshots.
+  tables:
+  - name: orders
+  - name: customers
+  - name: locations
+  - name: catalog_objects

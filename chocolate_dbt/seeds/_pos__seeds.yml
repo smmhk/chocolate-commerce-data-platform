@@ -1,0 +1,36 @@
+version: 2
+seeds:
+  - name: pos_order_business_context
+    description: Original POS business timestamp and reconciliation metadata for the 339 V1 orders; not a second sales source.
+    config:
+      tags: [v1_pos]
+      column_types:
+        order_id: string
+        square_order_id: string
+        business_order_at: string
+        source_customer_id: string
+        store_id: string
+        expected_square_location_id: string
+        source_subtotal: numeric
+        source_tax_amount: numeric
+        source_total_amount: numeric
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: square_order_id
+        data_tests: [unique, not_null]
+      - name: business_order_at
+        data_tests: [not_null]
+  - name: pos_store_mapping
+    description: Three simulated POS stores and their verified source export location IDs.
+    config:
+      tags: [v1_pos]
+      column_types:
+        store_id: string
+        store_name: string
+        square_location_id: string
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+      - name: square_location_id
+        data_tests: [unique, not_null]
