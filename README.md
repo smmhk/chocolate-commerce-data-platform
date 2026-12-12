@@ -1,88 +1,158 @@
-# 🍫 Charlie's Chocolate Factory — Omnichannel Retail Data Platform
+<div align="center">
 
-**A data engineering portfolio project for retail and e-commerce analytics**
+# 🍫 Charlie’s Chocolate Factory
 
-Charlie's Chocolate Factory is a fictional Canadian chocolate retailer with a Lovable online store, a POS simulator, and a shared product catalog. The project uses Python, PostgreSQL, and Kestra to bring online CSV exports and Square Sandbox data into BigQuery. dbt transforms warehouse data into analytics-ready models, and Google Data Studio (formerly Looker Studio) presents online, in-store, and cross-channel retail insights.
+### From chocolate orders to data — and now, AI-ready commerce!
 
-**Current milestone (December 1, 2026): V1 complete.** The end-to-end data pipeline, Online and POS ingestion, dbt analytical models, seven-page BI report, and portfolio presentation have reached the V1 portfolio milestone. V2 will extend the business scope and introduce a more agent-driven engineering workflow.
+An independent retail & e-commerce data engineering portfolio by Mandy Shin.
 
-[Project walkthrough](https://chocolate-commerce-v0-1-en.vercel.app/) · [Integrated analytics dashboard](https://datastudio.google.com/u/0/reporting/21ef132e-65f7-4ea7-a45a-7dfe39c5d727/page/p_9a4uc9pt9d) · [Portfolio PowerPoint](https://docs.google.com/presentation/d/10MhdGfXEm0RGOn59qJTu5c5enGqzYqhf/edit) · [V1 completion record](docs/milestones/V1_COMPLETION.md)
+🟢 **V1 complete · Dec 1, 2026** &nbsp;|&nbsp; 🌱 **V2 in planning**
 
-This independent project uses synthetic data and Square Developer Sandbox. It draws inspiration from omnichannel chocolate retailers such as Purdys Chocolatier and has no affiliation with them.
+[🛍️ Online Shop](https://chocoflavor.dev/) · [🧾 POS Demo](https://chocoflavor.dev/pos) · [📊 Dashboard](https://datastudio.google.com/u/0/reporting/21ef132e-65f7-4ea7-a45a-7dfe39c5d727/page/p_9a4uc9pt9d) · [🌐 Portfolio](https://chocolate-commerce-v0-1-en.vercel.app/) · [🎞️ Presentation](https://docs.google.com/presentation/d/10MhdGfXEm0RGOn59qJTu5c5enGqzYqhf/edit)
 
-## 🏁 V1 milestone
+</div>
 
-| Metric | V1 |
-|---|---|
-| Project start | September 9, 2026 |
-| Completion milestone | December 1, 2026 |
-| Calendar duration | 84 days (12 weeks, inclusive) |
-| Active project days | Approximately 51 days (estimated) |
-| Sales channels | Online and Retail (POS) |
-| Raw warehouse tables | 9 |
-| BI report pages | 7 |
-| Development approach | Developer-led, AI-assisted development with ChatGPT |
+## 🍬 A little story behind this project
 
-Active project days are a retrospective estimate based on project records, ChatGPT discussions, and the developer's recollection. They include development, learning, testing, documentation, and portfolio preparation; they are not measured working hours. V1 completion refers to the portfolio scope, not production readiness or full reconciliation of every source record. See [V1_COMPLETION.md](docs/milestones/V1_COMPLETION.md) for the detailed milestone and V2 comparison baseline. The `v1.0.0` Git tag/release is planned; its creation has not been verified.
+I used to work on e-commerce backend systems, where I helped build the journey **up to the order**. This time, I wanted to explore what happens **after the order** — all the way to a dashboard.
 
-## 🎞️ Portfolio presentation and live demos
+So I built a fictional Canadian chocolate shop with an online store and three simulated retail locations. It became my little playground for learning data engineering, one chocolate order at a time. 🍫
 
-The 89-slide presentation follows the project from the retail business question and synthetic transaction design through Python ingestion, PostgreSQL and BigQuery raw layers, Kestra orchestration, dbt modeling, and Online and POS analytics. It includes code excerpts, dated validation results, data-scope decisions, and the V2 roadmap.
+Now I’m exploring what happens when the next shopper is an AI agent.
 
-| Deliverable | Link |
-|---|---|
-| Online storefront | [chocoflavor.dev](https://chocoflavor.dev/) |
-| POS simulator | [Open POS demo](https://chocoflavor.dev/pos) |
-| Web portfolio | [Project walkthrough](https://chocolate-commerce-v0-1-en.vercel.app/) |
-| BI report | [Chocolate Commerce — Omnichannel Retail Analytics V1](https://datastudio.google.com/u/0/reporting/21ef132e-65f7-4ea7-a45a-7dfe39c5d727/page/p_9a4uc9pt9d) |
-| Presentation | [Portfolio PowerPoint](https://docs.google.com/presentation/d/10MhdGfXEm0RGOn59qJTu5c5enGqzYqhf/edit) |
-| Presentation board | [Project presentation board](https://purdys-presentation-board.packedoasis9.chatgpt.site/) |
+## 🎉 V1 — From Chocolate to Data
 
-Links reflect recorded project deliverables; current access permissions and deployed versions may vary.
+**September 9 – December 1, 2026** · 84 calendar days · ~51 active days (estimated)
 
-## 🏗️ Architecture
+| 🛒 Sales channels | 📦 Raw warehouse tables | 📊 BI report pages |
+| :---: | :---: | :---: |
+| **2** | **9** | **7** |
+
+I built an end-to-end pipeline for online and in-store orders, with three simulated retail locations: Vancouver, Burnaby and Richmond.
+
+### 🏗️ Follow a chocolate order
 
 ```mermaid
 flowchart TD
-    A["Lovable online store / CSV exports"] --> C["Python ingestion"]
-    P["Lovable POS simulator"] --> M["CSV / Python filtering and mapping"]
-    M --> B["Square Sandbox APIs"]
-    B --> C
-    K["Kestra orchestration"] -.-> C
+    A["🛍️ Online shop<br/>CSV exports"] --> C["🐍 Python ingestion"]
+    P["🏪 POS simulator"] --> M["CSV / Python mapping"] --> S["Square Sandbox APIs"] --> C
+    C --> D["🐘 PostgreSQL<br/>Separate raw schemas"] --> E["☁️ GCS snapshots"] --> F["BigQuery<br/>raw_online & raw_square"]
+    F --> G["🧱 dbt staging · facts · marts"] --> H["📊 Looker Studio"]
+    K["⚙️ Kestra"] -.-> C
     K -.-> E
     K -.-> F
-    C --> D["PostgreSQL raw schemas"]
-    D --> E["Google Cloud Storage CSV snapshots"]
-    E --> F["BigQuery raw datasets"]
-    F --> G["dbt Online and Square staging"]
-    G --> I["dbt intermediate models / facts / marts"]
-    I --> H["Google Data Studio: Online, POS and omnichannel BI"]
+    classDef cocoa fill:#76513E,stroke:#54392B,color:#FFFFFF;
+    classDef caramel fill:#F5D7AE,stroke:#B88758,color:#422C20;
+    classDef cream fill:#FFF4E4,stroke:#C7A37E,color:#422C20;
+    class A,P,S cocoa;
+    class M,C,D,E,F caramel;
+    class G,H,K cream;
 ```
 
-The Lovable POS simulator generates synthetic retail records. Python filters and prepares Square payloads and maps products, stores, customers, and orders. The analytics pipeline reads retail orders from Square and online orders from CSV exports. The unified reporting approach uses one analytical source per channel to avoid counting the same retail order twice.
+Online data comes from CSV exports, while retail data comes from Square Sandbox. I use one analytical source per channel to avoid counting the same retail order twice.
 
-| Source channel | Analytics feed | Warehouse dataset |
-|---|---|---|
-| `ONLINE` | Lovable CSV exports filtered to online orders and related records | `raw_online` |
-| `RETAIL` (POS) | Square Sandbox Catalog, Customers, Locations, and Orders APIs | `raw_square` |
+### 📊 A little taste of the results
 
-The simulated store network includes Downtown Vancouver (`VAN001`), Burnaby (`BUR001`), and Richmond (`RIC001`). The Square Locations snapshot contains five records; the retail simulation targets the three named stores.
+| Channel | Completed orders | Product revenue (CAD) |
+| :--- | ---: | ---: |
+| 🛍️ Online | 580 | $43,593.98 |
+| 🏪 Retail POS | 339 | $12,947.68 |
+| 🍫 **Total** | **919** | **$56,541.66** |
 
-## 📍 Project status
+*Historical V1 Executive Overview, Jan 1, 2025–Oct 31, 2026 (Vancouver business dates). Synthetic data; product revenue excludes tax and shipping and is not profit. Reconciliation gaps remain open.*
 
-| Phase | V1 delivered scope | Remaining work / V2 direction |
-|---|---|---|
-| Source simulation | Online storefront and POS simulator; 400 completed synthetic retail purchases in the application database | Extend payments, promotions, and loyalty |
-| Local storage | Online CSV and Square API ingestion into separate PostgreSQL schemas | Improve recovery, source validation, and reconciliation |
-| Orchestration | Kestra table flows and parent flows for Online and Square | Automate order completion and strengthen monitoring and rerun checks |
-| Cloud ingestion | PostgreSQL → GCS → BigQuery loads for five Online and four Square tables | Evaluate incremental ingestion and stronger completeness checks |
-| dbt modeling | Online and Square staging, unified orders, analytical facts and marts, and data tests | Expand payment/refund modeling and validate customer identity coverage |
-| Reporting | Seven-page report covering Online, POS, channels, stores, products, customers, and cohorts | Reconcile metric differences and extend advanced analytics |
-| Documentation | Web portfolio, presentation, and V1 milestone record | Record release and prepare V2 handover |
+**A few wins I’m proud of:**
+- ✅ Built two ingestion paths and loaded nine raw tables into BigQuery.
+- ✅ Connected Kestra workflows, run metadata and source-to-target checks.
+- ✅ Built dbt staging, unified facts and marts, and a seven-page BI report.
+- ✅ Documented the project in an 89-slide presentation, with code and dated test results.
 
-[Kestra orchestration](https://smmhk21.atlassian.net/browse/CHOC-20) · [dbt analytics](https://smmhk21.atlassian.net/browse/CHOC-22) · [Pipeline refactoring](https://smmhk21.atlassian.net/browse/CHOC-28)
+[📊 Explore the dashboard](https://datastudio.google.com/u/0/reporting/21ef132e-65f7-4ea7-a45a-7dfe39c5d727/page/p_9a4uc9pt9d) · [📖 V1 completion record](docs/milestones/V1_COMPLETION.md)
 
-## ✅ Validation evidence
+## 🌱 V2 — AI-Ready Omnichannel Commerce & Data Platform
+
+*Direction agreed · Detailed design and implementation pending*
+
+> What changes when my next customer is shopping with an AI agent?
+
+Instead of building another AI shopping assistant, I want to make my existing chocolate shop ready for the ones already out there — and rethink the way the shop operates, not just add an AI checkout.
+
+The starting assumption is simple: **an external shopping agent (like Dot) has already chosen Chocolate.** I’ll start with a simulated, authorized request and follow the order all the way to a verified report. Brand comparison and selection stay outside this project.
+
+```mermaid
+flowchart TD
+    A["🤖 External shopping AI<br/>Chocolate already selected"] -. simulated request .-> C
+    B["🛍️ Human online shopper"] --> C["🍫 AI-ready commerce<br/>Products · Offers · Loyalty · Orders"]
+    P["🏪 Retail POS"] --> C
+    C --> D["💳 Authorized order & sandbox payment"]
+    D --> E["📦 Data platform<br/>Python · PostgreSQL · Kestra<br/>GCS · BigQuery"]
+    E --> F["🧱 dbt models & quality checks"] --> G["📊 Verified BI report"]
+    J["✨ AI-assisted workflow<br/>Jira & human review"] -.-> E
+    J -.-> F
+    G --> R["🔗 Report + run ID + validation evidence"]
+    classDef cocoa fill:#76513E,stroke:#54392B,color:#FFFFFF;
+    classDef caramel fill:#F5D7AE,stroke:#B88758,color:#422C20;
+    classDef cream fill:#FFF4E4,stroke:#C7A37E,color:#422C20;
+    classDef berry fill:#F3DCE6,stroke:#AC6A88,color:#542C40;
+    class A,J berry;
+    class C,D cocoa;
+    class E,F caramel;
+    class B,P,G,R cream;
+```
+
+*This is the planned V2 design, not a live integration. Brand selection happens outside this project.*
+
+### 🍪 Three things I want to build
+
+| | What I'm exploring |
+| :--- | :--- |
+| 🛍️ **AI-ready commerce** | Clear product data, channel-specific offers and authorized orders. Keep purchase-based points and make balances and benefits accessible to authorized agents. Protect trust by avoiding automatic rewards for low-value reviews. |
+| 🧱 **Data engineering** | Extend existing pipelines and dbt models for orders, discounts, payments, refunds and loyalty. Track purchase actor separately from sales channel, and reconcile the numbers. |
+| ✨ **AI-assisted analytics** | Turn a Jira request into a verified report, with links to the approved dbt model, Kestra run and validation evidence. |
+
+My approach: **Learn → compare with V1 → choose what matters → build → test.** I’ll study real industry examples and official specifications module by module: product, offers, membership, loyalty, order, payment, POS and trust. Then I’ll choose only the changes worth building. Ideas for being selected by AI are hypotheses, not measured improvements.
+
+### 🧪 My first end-to-end goal
+
+- [ ] Review and approve the necessary commerce policies and security changes.
+- [ ] Process one simulated AI order with eligible offers, points and an authorized sandbox payment.
+- [ ] Retry the request without creating a duplicate order or reward; test rejected approvals and failed payments.
+- [ ] Reconcile the transaction from source to warehouse and validate the dbt results.
+- [ ] Produce a V1-style BI report with AI assistance; link the Jira issue, approved model, Kestra run and validation evidence.
+- [ ] Record actual AI contributions, measured vs. estimated time, and errors found and corrected.
+
+*Pricing, payment, points and metric calculations stay rule-based. AI supports the work; human approval and evidence still matter.*
+
+## 🌿 One repository, two milestones
+
+I’m keeping V2 in this repository so the project grows from its V1 foundation rather than starting over.
+
+| Git reference | Purpose |
+| :--- | :--- |
+| `main` | Stable, reviewed code and the project’s front-page README |
+| `v1.0.0` | Preserve the V1 completion baseline |
+| `develop/v2` | V2 integration and testing |
+| `feature/*` | Small, reviewable changes for each module |
+| `v2.0.0` | Final release after V2 acceptance |
+
+*The V1 baseline is preserved at [v1.0.0](https://github.com/smmhk/chocolate-commerce-data-platform/tree/v1.0.0). The existing V2 report pilot is separate from the integrated implementation. The V2 release remains planned.*
+
+## 🧰 What's in my toolbox?
+
+| | Tools |
+| :--- | :--- |
+| 🛍️ Source systems | Lovable / Supabase · Square Sandbox |
+| 🐍 Ingestion | Python · Pandas · SQLAlchemy · PostgreSQL · Docker |
+| ☁️ Orchestration & cloud | Kestra · Google Cloud Storage · BigQuery |
+| 🧱 Modeling & BI | dbt · Looker Studio |
+| ✨ Collaboration | Git · GitHub · Jira · AI tools |
+
+## 📚 Want to dive a little deeper?
+
+[📖 V1 milestone](docs/milestones/V1_COMPLETION.md) · [📁 Repository structure (KO)](docs/REPOSITORY_STRUCTURE_KO.md) · [⚙️ Kestra notes](docs/phase-3-kestra-orchestration-ko.md) · [☁️ Cloud & validation](docs/phase-4-gcs-bigquery-dbt-ko.md) · [🧱 dbt worklog](docs/dbt_worklogs/2026-11-17_online_intermediate_marts_analysis_learning_notes.md) · [🎞️ Presentation board](https://purdys-presentation-board.packedoasis9.chatgpt.site/)
+
+<details>
+<summary>🧪 V1 validation evidence and warehouse snapshots</summary>
 
 These are dated results from project worklogs and the V1 completion and presentation records, not freshly executed database queries.
 
@@ -101,55 +171,6 @@ These are dated results from project worklogs and the V1 completion and presenta
 The November 30 dbt inventory reported 9 models, 45 data tests, and 9 sources at that point in development. This is not a final model inventory or evidence that the entire V1 test suite passed.
 
 [Cloud ingestion and Products validation](docs/phase-4-gcs-bigquery-dbt-ko.md) · [Online staging build](docs/dbt_worklogs/chocolate_online_staging_v1_learning_note_2026-11-16.md) · [Intermediate and marts worklog](docs/dbt_worklogs/2026-11-17_online_intermediate_marts_analysis_learning_notes.md)
-
-## 📊 Omnichannel retail analytics — V1
-
-The integrated [BI report](https://datastudio.google.com/u/0/reporting/21ef132e-65f7-4ea7-a45a-7dfe39c5d727/page/p_9a4uc9pt9d) extends the original Online sales demo to POS and cross-channel reporting. It uses synthetic data and dbt analytical models in BigQuery.
-
-### Executive Overview snapshot
-
-Completed purchases in the documented business-date window of January 1, 2025 to October 31, 2026 (America/Vancouver):
-
-| Channel | Completed orders | Product revenue (CAD) |
-|---|---:|---:|
-| Online | 580 | 43,593.98 |
-| Retail (POS) | 339 | 12,947.68 |
-| **Total** | **919** | **56,541.66** |
-
-Product revenue excludes tax and shipping. The total is the sum of the two channel values (CAD 43,593.98 + CAD 12,947.68); it is not the same as gross order totals, net payment revenue, or profit. The separate Online Sales Overview reported 581 completed orders and CAD 48,800.57 in order amounts. Its order count differs by one from the unified Executive Overview. The difference in count and the exact reconciliation between the two reporting scopes remain open; do not combine these metrics as if they used identical definitions.
-
-### Report coverage
-
-| Report view | Analytical focus |
-|---|---|
-| Executive Overview | Completed orders, product revenue, and channel-level summary |
-| Channel & Store Performance | Online vs. POS and retail store comparisons |
-| Product Performance | Cross-channel product performance |
-| Customer Analytics | Customer purchasing behavior and RFM exploration |
-| Cohort & Retention | Repeat purchasing and cohort-based retention |
-| Online Sales Overview | Online order counts, order amounts, and sales trends |
-| Online Product Performance | Online product units sold and category performance |
-
-The table lists the seven documented report views, not their verified navigation order. RFM (recency, frequency, monetary value) and cohort views are exploratory V1 analytics; customer identity and advanced retention validation remain improvement areas. Report styling was updated in V1, but full date-control and filter behavior was not independently revalidated.
-
-### dbt modeling and metric grain
-
-```mermaid
-flowchart LR
-    A["Online staging"] --> C["int_unified_orders"]
-    B["stg_square_orders"] --> C
-    C --> D["fct_orders: order grain"]
-    D --> E["mart_daily_sales"]
-    F["fct_sales: item grain"] --> G["Product / store-product reporting"]
-```
-
-This is a simplified analytical lineage from the documented V1 presentation, not an exhaustive dbt DAG. `mart_daily_sales` aggregates completed orders and `product_revenue` by `business_order_date` and `channel`. Order counts belong at order grain; units and product-level revenue belong at item grain. Both unified facts use the documented completed-order cohort.
-
-The original Online sales overview uses `mart_online_daily_sales`; the product view uses `mart_online_product_sales`. The [Online product mart SQL](chocolate_dbt/models/marts/mart_online_product_sales.sql) groups by `order_date` and `product_id`. The November 17 historical analysis used one row per product; date-control and chart aggregation behavior should be checked against the deployed model.
-
-A historical walkthrough example uses storefront order `CCF-WEB-000014`, recorded as `COMPLETED` with an order total of CAD 80.72. A separate dbt query illustrates product quantities for September 8, 2026. Order totals and product quantities are different-grain measures.
-
-## 🔎 Warehouse snapshot and data quality
 
 ### Raw BigQuery tables — December 1, 2026
 
@@ -189,41 +210,54 @@ V1 deferred promotion/discount integration. Project documentation describes the 
 
 [Customer identity investigation](https://smmhk21.atlassian.net/browse/CHOC-41) · [Customer synchronization follow-up](https://smmhk21.atlassian.net/browse/CHOC-42)
 
-## ⚙️ Pipeline and tooling
+</details>
 
-| Layer | Tools and implementation |
+<details>
+<summary>📈 V1 reporting, dbt lineage and metric definitions</summary>
+
+Product revenue excludes tax and shipping. The total is the sum of the two channel values (CAD 43,593.98 + CAD 12,947.68); it is not the same as gross order totals, net payment revenue, or profit. The separate Online Sales Overview reported 581 completed orders and CAD 48,800.57 in order amounts. Its order count differs by one from the unified Executive Overview. The difference in count and the exact reconciliation between the two reporting scopes remain open; do not combine these metrics as if they used identical definitions.
+
+### Report coverage
+
+| Report view | Analytical focus |
 |---|---|
-| Source preparation | Lovable / Supabase, Square Developer Sandbox, Python payload mapping |
-| Local ingestion | Python, Pandas, SQLAlchemy, Docker, PostgreSQL |
-| Orchestration | Kestra parent and table-level flows for each source |
-| Cloud ingestion | Google Cloud Storage CSV snapshots and BigQuery raw tables |
-| Transformation | dbt with the BigQuery adapter |
-| Reporting | Google Data Studio |
-| Project tracking | Git, GitHub, Jira |
-| AI collaboration | ChatGPT for learning, design, debugging, implementation support, and documentation |
+| Executive Overview | Completed orders, product revenue, and channel-level summary |
+| Channel & Store Performance | Online vs. POS and retail store comparisons |
+| Product Performance | Cross-channel product performance |
+| Customer Analytics | Customer purchasing behavior and RFM exploration |
+| Cohort & Retention | Repeat purchasing and cohort-based retention |
+| Online Sales Overview | Online order counts, order amounts, and sales trends |
+| Online Product Performance | Online product units sold and category performance |
 
-The Online loader replaces each selected table's rows within a PostgreSQL transaction. The raw layer retains source identifiers and records load metadata such as `ingested_at`, `orchestrator`, and `pipeline_run_id` to trace a run. Validation compares GCS CSV snapshots with BigQuery targets. Profiling checks the keys and relationships needed for dbt modeling.
+The table lists the seven documented report views, not their verified navigation order. RFM (recency, frequency, monetary value) and cohort views are exploratory V1 analytics; customer identity and advanced retention validation remain improvement areas. Report styling was updated in V1, but full date-control and filter behavior was not independently revalidated.
 
-The documented Kestra parent flows are `chocolate.online_raw_ingestion` and `chocolate.square_raw_ingestion`. Their child flows handle table-specific export, upload, load, and validation. Source CSV freshness and downstream analytics runs are separate from raw ingestion. Date-parameterized CSV workflows were introduced during V1; consult the actual flow definitions for current IDs and parameters.
+### dbt modeling and metric grain
 
-## 📁 Repository structure
+```mermaid
+flowchart LR
+    A["Online staging"] --> C["int_unified_orders"]
+    B["stg_square_orders"] --> C
+    C --> D["fct_orders: order grain"]
+    D --> E["mart_daily_sales"]
+    F["fct_sales: item grain"] --> G["Product / store-product reporting"]
+    classDef cocoa fill:#76513E,stroke:#54392B,color:#FFFFFF;
+    classDef caramel fill:#F5D7AE,stroke:#B88758,color:#422C20;
+    classDef cream fill:#FFF4E4,stroke:#C7A37E,color:#422C20;
+    class A,B cocoa;
+    class C,D,F caramel;
+    class E,G cream;
+```
 
-| Path | Responsibility |
-|---|---|
-| `src/clients/square/` | Square API client and authentication configuration |
-| `src/pipelines/source_to_square/` | Prepare synthetic retail data in Square Sandbox |
-| `src/pipelines/ingestion/` | Load Online CSV and Square API data into PostgreSQL |
-| `src/pipelines/export/` | Export PostgreSQL snapshots for downstream loading |
-| `src/pipelines/validation/` | Compare GCS CSV snapshots with BigQuery tables |
-| `src/snapshots/` | Shared snapshot and reconciliation logic |
-| `chocolate_dbt/` | dbt project |
-| `scripts/`, `tests/` | Inspection scripts and automated checks |
-| `data/sample/`, `sql/`, `docs/` | Shareable samples, schema and migrations, and documentation |
-| `docs/milestones/V1_COMPLETION.md` | Recommended location for the V1 completion record |
+This is a simplified analytical lineage from the documented V1 presentation, not an exhaustive dbt DAG. `mart_daily_sales` aggregates completed orders and `product_revenue` by `business_order_date` and `channel`. Order counts belong at order grain; units and product-level revenue belong at item grain. Both unified facts use the documented completed-order cohort.
 
-See the [repository structure guide](docs/REPOSITORY_STRUCTURE_KO.md) and [project progress notes](docs/PROJECT_PROGRESS_KO.md) for additional implementation detail. The milestone link assumes the accompanying `V1_COMPLETION.md` is placed at the recommended path.
+The original Online sales overview uses `mart_online_daily_sales`; the product view uses `mart_online_product_sales`. The [Online product mart SQL](chocolate_dbt/models/marts/mart_online_product_sales.sql) groups by `order_date` and `product_id`. The November 17 historical analysis used one row per product; date-control and chart aggregation behavior should be checked against the deployed model.
 
-## ▶️ Reproduce a verified step
+A historical walkthrough example uses storefront order `CCF-WEB-000014`, recorded as `COMPLETED` with an order total of CAD 80.72. A separate dbt query illustrates product quantities for September 8, 2026. Order totals and product quantities are different-grain measures.
+
+</details>
+
+<details>
+<summary>🔧 Reproduce a documented V1 step</summary>
 
 For local Online ingestion, start the project services with Docker Compose, apply the PostgreSQL schema and migrations, and make the five source CSVs available. Configure database credentials through local environment variables or an untracked `.env` file.
 
@@ -246,27 +280,26 @@ dbt run --select stg_online_orders
 
 These are previously documented reproduction steps; they were not rerun for this README update. Keep the Square Sandbox token, database password, and Google Cloud credentials in local configuration. Shareable synthetic samples belong in `data/sample/`.
 
-## 🚧 V1 limitations and follow-up
+</details>
+
+<details>
+<summary>🔍 Open items and known limitations</summary>
 
 - V1 uses synthetic data, sandbox APIs, and a portfolio-scale dataset; no production SLA or live customer data is implied.
 - Payments, promotions, refund-adjusted revenue, cost and profit modeling are outside the delivered V1 analytical scope.
 - Reconcile the 400 completed source POS purchases with the 339 completed Square orders, and resolve the Online versus unified dashboard count discrepancy.
 - Investigate the reported missing `CCF-WEB-000016` in PostgreSQL, North American phone-number validation, and mapping loss when CSV exports are overwritten.
 - Expand full-suite dbt testing, rerun/recovery checks, and BI date/filter validation before making stronger reliability claims.
+- V2's detailed business rules and security changes still require approval. Actual Dot integration is unverified.
 
-## 🎯 V2 roadmap — planned
-
-V2 will build on the V1 foundation rather than replace it. The goal is to expand the retail business domain while moving from developer-led AI-assisted development toward an agent-assisted workflow with human oversight.
-
-| Workstream | Planned scope |
-|---|---|
-| Business integration | Payments, promotions and discounts, refunds, loyalty points, and automated order completion |
-| Data engineering | Stronger source-to-target reconciliation, persistent mappings, source validation, rerun/recovery checks, and operational monitoring |
-| Advanced analytics | Extend and validate customer identity, RFM, cohorts, customer lifetime value (CLV), payment and promotion analysis, and AI-assisted BI |
-| AI engineering | Claude-led assistance, GitHub MCP, evaluation of supported API/MCP integrations, agent-assisted testing, debugging, documentation, and maintenance |
-
-V2 capabilities are planned, not implemented. AI agents will operate with scoped permissions, human approval for sensitive changes, and explicit verification before completion. V2 will track active days, working hours, AI-delegated tasks, human interventions, and verification/rework outcomes against the V1 baseline. V1 has no measured total working hours or verified AI productivity savings.
+</details>
 
 ---
 
-**V1 completed on December 1, 2026.** A documented foundation for the next stage of omnichannel retail data engineering and AI-assisted development.
+<div align="center">
+
+🍫 **One chocolate order at a time.**
+
+*Inspired by omnichannel chocolate retail, including Purdys Chocolatier. This is an independent portfolio project using synthetic data and sandbox services, with no affiliation. AI assists my learning, development and analysis; I define the requirements, review the results and own the decisions. V1 working hours and AI time savings were not measured. V2 is a plan, not a claim of live agent integration or production readiness.*
+
+</div>
